@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11100d">
+<title>Mayan Wheel Sequencer 2.0</title>
+<style>
+:root{color-scheme:dark;--bg:#100f0c;--panel:#1b1914;--line:#514631;--gold:#d6b56d;--cream:#f0e3c1;--muted:#a99d82;--cyan:#83c8c2;--red:#c87954}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0%,#302719 0,#15130f 42%,#090909 100%);color:var(--cream);font:15px/1.45 system-ui,sans-serif;min-height:100vh}
+main{width:min(1180px,100%);margin:auto;padding:22px 18px 40px}
+header{text-align:center;margin:0 auto 18px}h1{font:500 clamp(1.55rem,4vw,2.5rem)/1.1 Georgia,serif;letter-spacing:.08em;text-transform:uppercase;margin:0;color:#ead6a5}
+header p{margin:9px auto 0;color:var(--muted);max-width:720px;font-size:.92rem}
+.layout{display:grid;grid-template-columns:minmax(300px,1.1fr) minmax(300px,.9fr);gap:18px;align-items:start}
+.panel{background:linear-gradient(145deg,rgba(39,34,25,.96),rgba(18,17,14,.97));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 12px 36px #0008}
+.wheel-panel{display:flex;flex-direction:column;align-items:center}
+svg{width:100%;max-width:650px;height:auto;overflow:visible;touch-action:manipulation}
+.ring-guide{fill:none;stroke:#65563a;stroke-width:1;opacity:.55}
+.spoke{stroke:#594b34;stroke-width:.7;opacity:.7}
+.node{fill:#211d15;stroke:#8d7546;stroke-width:1.1}
+.node.active{fill:#f1d18a;stroke:#fff0c4;stroke-width:2;filter:url(#glow)}
+.ring-text{font:10px system-ui;fill:#d8c9a5;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+.ring-text.active{fill:#1b160c;font-weight:800}
+#wheel g[id^=ring]{transition:transform .25s ease-out;transform-origin:300px 300px}
+.center{fill:#17140f;stroke:#c7a65f;stroke-width:1.5}
+.center-label{font:11px Georgia,serif;fill:#e5ce97;text-anchor:middle}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 15px;margin:8px 0 0;color:var(--muted);font-size:.78rem}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.transport{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;margin:12px 0}
+button,select,input{font:inherit}
+button{border:1px solid #9b8050;background:#d2b16d;color:#17130b;border-radius:999px;padding:9px 17px;font-weight:700;cursor:pointer}
+button.secondary{background:#272219;color:var(--cream);border-color:#625338}
+button:disabled{opacity:.4;cursor:not-allowed}
+#status{font-size:.82rem;color:var(--gold);min-width:130px;text-align:center}
+.controls{display:grid;gap:12px}
+h2{font:500 1.12rem Georgia,serif;color:var(--gold);margin:0 0 9px}
+h3{font-size:.9rem;color:var(--cream);margin:0 0 7px}
+.global-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.control{display:grid;gap:5px;min-width:0}
+label{font-size:.78rem;color:var(--muted)}
+select,input[type=range]{width:100%;accent-color:#d4b16c}
+select{background:#11100d;border:1px solid #665638;border-radius:8px;padding:8px;color:var(--cream)}
+input[type=range]{margin:5px 0}
+.value{font-size:.78rem;color:var(--gold);text-align:right}
+.track-list{display:grid;gap:9px}
+.track{border:1px solid #4e432f;border-radius:11px;padding:10px;background:#100f0c99}
+.track-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.track-head strong{font:500 1rem Georgia,serif}
+.track-head small{color:var(--muted)}
+.track-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.checkline{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.78rem}
+input[type=checkbox]{accent-color:#d4b16c}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.note{color:var(--muted);font-size:.78rem;margin:12px 2px 0}
+@media(max-width:760px){main{padding:16px 10px 30px}.layout{grid-template-columns:1fr}.panel{padding:12px}.wheel-panel{padding:8px}.global-grid{gap:9px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Mayan Wheel Sequencer</h1>
+<p>A generative instrument built around the 20 day signs and 13 tones. Turn the wheels into an evolving arrangement of tuned percussion, melody, bass and atmosphere.</p>
+</header>
+<div class="layout">
+<section class="panel wheel-panel">
+<svg id="wheel" viewBox="0 0 600 600" role="img" aria-label="Four concentric rotating musical wheels">
+<defs><filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<circle class="ring-guide" cx="300" cy="300" r="270"/><circle class="ring-guide" cx="300" cy="300" r="215"/><circle class="ring-guide" cx="300" cy="300" r="158"/><circle class="ring-guide" cx="300" cy="300" r="103"/>
+<g id="ring0"></g><g id="ring1"></g><g id="ring2"></g><g id="ring3"></g>
+<circle class="center" cx="300" cy="300" r="53"/>
+<text class="center-label" x="300" y="294">MAYAN</text><text class="center-label" x="300" y="310">WHEEL</text>
+</svg>
+<div class="legend">
+<span><i class="dot" style="background:#d8ae63"></i>20 day signs</span>
+<span><i class="dot" style="background:#7dc5bf"></i>13 tones</span>
+<span><i class="dot" style="background:#cb8058"></i>Percussion</span>
+<span><i class="dot" style="background:#a99bd0"></i>Drone / texture</span>
+</div>
+<div class="transport">
+<button id="play">▶ Start</button><button id="stop" class="secondary" disabled>■ Stop</button>
+<button id="random" class="secondary">↻ Re-shape</button><span id="status">Ready · press Start</span>
+</div>
+<p class="note">Audio begins only after you press Start. Tap a segment on the wheel to select its step; use the controls to reshape the sound and rhythm.</p>
+</section>
+<section class="controls">
+<div class="panel">
+<h2>Performance</h2>
+<div class="global-grid">
+<div class="control"><label for="tempo">Tempo <span id="tempoVal" class="value">96 BPM</span></label><input id="tempo" type="range" min="40" max="180" value="96"></div>
+<div class="control"><label for="swing">Swing <span id="swingVal" class="value">8%</span></label><input id="swing" type="range" min="0" max="45" value="8"></div>
+<div class="control"><label for="scale">Scale / tonal world</label><select id="scale"><option value="pentatonic">Minor pentatonic</option><option value="minor">Natural minor</option><option value="major">Major</option><option value="phrygian">Phrygian</option><option value="whole">Whole tone</option><option value="chromatic">Chromatic</option><option value="harmonic">Harmonic minor</option></select></div>
+<div class="control"><label for="root">Root note</label><select id="root"><option>C</option><option>C#</option><option>D</option><option>Eb</option><option>E</option><option>F</option><option>F#</option><option>G</option><option>Ab</option><option>A</option><option>Bb</option><option>B</option></select></div>
+<div class="control"><label for="master">Master volume <span id="masterVal" class="value">70%</span></label><input id="master" type="range" min="0" max="100" value="70"></div>
+<div class="control"><label for="space">Space / reverb <span id="spaceVal" class="value">28%</span></label><input id="space" type="range" min="0" max="80" value="28"></div>
+<div class="control"><label for="delay">Echo / delay <span id="delayVal" class="value">18%</span></label><input id="delay" type="range" min="0" max="70" value="18"></div>
+<div class="control"><label for="density">Generative density <span id="densityVal" class="value">75%</span></label><input id="density" type="range" min="10" max="100" value="75"></div>
+</div>
+</div>
+<div class="panel">
+<h2>Instrument rings</h2>
+<div class="track-list">
+<div class="track" data-track="0"><div class="track-head"><strong>01 · Day-sign melody</strong><small>20 steps · outer</small></div><div class="track-grid"><div class="control"><label>Instrument</label><select class="instrument"><option value="marimba">Marimba</option><option value="flute">Breathy flute</option><option value="pluck">Plucked string</option><option value="bell">Bell / metal</option><option value="synth">Analog synth</option><option value="voice">Vocal-like formant</option></select></div><div class="control"><label>Movement</label><select class="motion"><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="pendulum">Pendulum</option><option value="random">Random walk</option></select></div></div><div class="track-grid"><div class="control"><label>Octave</label><select class="octave"><option value="-1">Low</option><option value="0" selected>Middle</option><option value="1">High</option></select></div><div class="control"><label>Probability</label><input class="prob" type="range" min="0" max="100" value="85"></div></div><label class="checkline"><input class="enabled" type="checkbox" checked> Ring enabled</label></div>
+<div class="track" data-track="1"><div class="track-head"><strong>02 · Thirteen tones</strong><small>13 steps · inner</small></div><div class="track-grid"><div class="control"><label>Instrument</label><select class="instrument"><option value="bell">Bell / metal</option><option value="kalimba">Kalimba</option><option value="marimba">Marimba</option><option value="flute">Breathy flute</option><option value="synth">FM synth</option><option value="pluck">Plucked string</option></select></div><div class="control"><label>Movement</label><select class="motion"><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="pendulum">Pendulum</option><option value="random">Random walk</option></select></div></div><div class="track-grid"><div class="control"><label>Octave</label><select class="octave"><option value="-2">Low</option><option value="-1">Lower</option><option value="0" selected>Middle</option><option value="1">High</option></select></div><div class="control"><label>Probability</label><input class="prob" type="range" min="0" max="100" value="58"></div></div><label class="checkline"><input class="enabled" type="checkbox" checked> Ring enabled</label></div>
+<div class="track" data-track="2"><div class="track-head"><strong>03 · Pulse / percussion</strong><small>8 steps · rhythm</small></div><div class="track-grid"><div class="control"><label>Instrument</label><select class="instrument"><option value="handdrum">Hand drum</option><option value="wood">Wood / log drum</option><option value="claves">Claves</option><option value="rattle">Seed rattle</option><option value="kick">Deep kick</option><option value="noise">Noise hit</option></select></div><div class="control"><label>Movement</label><select class="motion"><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="pendulum">Pendulum</option><option value="random">Random walk</option></select></div></div><div class="track-grid"><div class="control"><label>Octave / pitch</label><select class="octave"><option value="-1">Low</option><option value="0" selected>Natural</option><option value="1">High</option></select></div><div class="control"><label>Probability</label><input class="prob" type="range" min="0" max="100" value="78"></div></div><label class="checkline"><input class="enabled" type="checkbox" checked> Ring enabled</label></div>
+<div class="track" data-track="3"><div class="track-head"><strong>04 · Drone / atmosphere</strong><small>5 steps · outer pulse</small></div><div class="track-grid"><div class="control"><label>Instrument</label><select class="instrument"><option value="drone">Warm drone</option><option value="fm">FM shimmer</option><option value="noise">Wind / noise</option><option value="synth">Dark analogue</option><option value="bell">Resonant bell</option></select></div><div class="control"><label>Movement</label><select class="motion"><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="pendulum">Pendulum</option><option value="random">Random walk</option></select></div></div><div class="track-grid"><div class="control"><label>Octave</label><select class="octave"><option value="-2">Very low</option><option value="-1">Low</option><option value="0" selected>Middle</option><option value="1">High</option></select></div><div class="control"><label>Probability</label><input class="prob" type="range" min="0" max="100" value="35"></div></div><label class="checkline"><input class="enabled" type="checkbox" checked> Ring enabled</label></div>
+</div>
+<div class="actions"><button id="save" class="secondary">Save pattern</button><button id="load" class="secondary">Load pattern</button><button id="export" class="secondary">Export WAV</button></div>
+<p class="note">All sounds are synthesised in the browser; no external samples or libraries are required. WAV export records a short performance in real time.</p>
+</div>
+</section>
+</div>
+</main>
+<script>
+(()=>{
+const signs=["Imix","Ik’","Ak’bal","K’an","Chicchan","Cimi","Manik’","Lamat","Muluk","Ok","Chuwen","Eb","Ben","Ix","Men","Kib","Kaban","Etz’nab","Kawak","Ajaw"];
+const tones=["Magnetic","Lunar","Electric","Self-Existing","Overtone","Rhythmic","Resonant","Galactic","Solar","Planetary","Spectral","Crystal","Cosmic"];
+const sizes=[20,13,8,5],radii=[270,215,158,103],colors=["#d8ae63","#7dc5bf","#cb8058","#a99bd0"];
+const groups=sizes.map((n,i)=>document.getElementById("ring"+i));
+const state=sizes.map((n,i)=>({index:0,angle:0,direction:1,selected:0}));
+const $=id=>document.getElementById(id);
+let running=false,ctx=null,master=null,delayNode=null,delayGain=null,convolver=null,wet=null,clock=null,step=0,mediaDest=null,recorder=null,recordChunks=[];
+const tracks=[...document.querySelectorAll(".track")];
+const scaleMap={pentatonic:[0,3,5,7,10],minor:[0,2,3,5,7,8,10],major:[0,2,4,5,7,9,11],phrygian:[0,1,3,5,7,8,10],whole:[0,2,4,6,8,10],chromatic:[0,1,2,3,4,5,6,7,8,9,10,11],harmonic:[0,2,3,5,7,8,11]};
+const semis={C:0,"C#":1,D:2,Eb:3,E:4,F:5,"F#":6,G:7,Ab:8,A:9,Bb:10,B:11};
+const noteNames=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
+function makeRing(i,n){
+ groups[i].innerHTML="";
+ for(let j=0;j<n;j++){
+  const a=j*360/n-90,rad=a*Math.PI/180,r=radii[i],x=300+r*Math.cos(rad),y=300+r*Math.sin(rad);
+  const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.dataset.index=j;g.style.cursor="pointer";
+  const c=document.createElementNS(g.namespaceURI,"circle");c.setAttribute("cx",x);c.setAttribute("cy",y);c.setAttribute("r",i===0?23:i===1?19:20);c.setAttribute("class","node");
+  const t=document.createElementNS(g.namespaceURI,"text");t.setAttribute("x",x);t.setAttribute("y",y);t.setAttribute("class","ring-text");t.textContent=i===0?signs[j]:i===1?(j+1):i===2?["●","·","◆","·","●","·","◆","·"][j]:"✧";
+  if(i===0){t.textContent=signs[j];t.style.fontSize="8px"}
+  if(i===1)t.textContent=tones[j].slice(0,3);
+  g.append(c,t);g.addEventListener("click",()=>{state[i].selected=j;state[i].index=j;updateVisual();if(ctx)triggerTrack(i,j,0.8)});groups[i].append(g);
+ }
+}
+sizes.forEach((n,i)=>makeRing(i,n));
+function updateVisual(){
+ groups.forEach((g,i)=>{const s=state[i],n=sizes[i];const target=-s.index*360/n;const delta=((target-s.angle)%360+540)%360-180;s.angle+=delta;g.style.transform=`rotate(${s.angle}deg)`;[...g.children].forEach((node,j)=>{node.querySelector("circle").classList.toggle("active",j===s.index);node.querySelector("text").classList.toggle("active",j===s.index)})});
+}
+function trackSettings(i){const t=tracks[i];return{instrument:t.querySelector(".instrument").value,motion:t.querySelector(".motion").value,octave:+t.querySelector(".octave").value,prob:+t.querySelector(".prob").value,enabled:t.querySelector(".enabled").checked}}
+function freqFor(i,index){
+ const root=semis[$("root").value],scale=scaleMap[$("scale").value],oct=trackSettings(i).octave;
+ let degree;
+ const L=scale.length;let pos=i===0?Math.floor(index*L*1.5/20):i===1?Math.floor(index*L*1.2/13):index*2;
+ degree=pos%L;let midi=60+root+scale[degree]+Math.floor(pos/L)*12+oct*12;
+ if(i===3)midi=48+root+scale[(index*2)%L]+oct*12;
+ return 440*Math.pow(2,(midi-69)/12);
+}
+function noiseBuffer(duration=.2){const len=Math.floor(ctx.sampleRate*duration),b=ctx.createBuffer(1,len,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);return b}
+function voice(freq,kind,dur=.28,amp=.22){
+ const now=ctx.currentTime,g=ctx.createGain();g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(amp,now+.012);g.gain.exponentialRampToValueAtTime(.0001,now+dur);
+ g.connect(master);if(delayNode)g.connect(delayNode);
+ const osc=(type,f,mix=1)=>{const o=ctx.createOscillator(),og=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,now);og.gain.value=mix;o.connect(og);og.connect(g);o.start(now);o.stop(now+dur+.04)};
+ if(kind==="flute"){osc("sine",freq);osc("triangle",freq*2,.12)}
+ else if(kind==="pluck"||kind==="kalimba"){osc("triangle",freq);osc("sine",freq*2.01,.24);osc("sine",freq*3.9,.07)}
+ else if(kind==="marimba"){osc("sine",freq);osc("sine",freq*3.2,.22);osc("sine",freq*5.1,.06)}
+ else if(kind==="bell"){osc("sine",freq);osc("sine",freq*2.76,.35);osc("sine",freq*5.4,.13)}
+ else if(kind==="voice"){osc("sawtooth",freq);osc("sine",freq*2,.18)}
+ else if(kind==="fm"){osc("sine",freq);osc("sine",freq*2.7,.32);osc("sine",freq*4.1,.16)}
+ else if(kind==="drone"){osc("sawtooth",freq);osc("sine",freq*1.005,.35);osc("triangle",freq/2,.3)}
+ else {osc(kind==="synth"?"sawtooth":"triangle",freq);osc("sine",freq*2,.12)}
+}
+function hit(kind,amp=.3,pitch=1){
+ const now=ctx.currentTime;
+ if(kind==="rattle"||kind==="noise"){
+  const src=ctx.createBufferSource();src.buffer=noiseBuffer(kind==="rattle"?.12:.28);const f=ctx.createBiquadFilter();f.type="highpass";f.frequency.value=kind==="rattle"?2400:600;const g=ctx.createGain();g.gain.setValueAtTime(amp,now);g.gain.exponentialRampToValueAtTime(.001,now+.22);src.connect(f);f.connect(g);g.connect(master);if(delayNode)g.connect(delayNode);src.start(now);return;
+ }
+ let f=kind==="kick"?65:kind==="wood"?230:kind==="claves"?1250:kind==="handdrum"?145:420;
+ f*=pitch;
+ const o=ctx.createOscillator(),g=ctx.createGain();o.type=kind==="claves"?"square":"sine";o.frequency.setValueAtTime(f,now);if(kind==="kick")o.frequency.exponentialRampToValueAtTime(35,now+.16);
+ g.gain.setValueAtTime(amp,now);g.gain.exponentialRampToValueAtTime(.001,now+(kind==="claves"?.07:.24));o.connect(g);g.connect(master);if(delayNode)g.connect(delayNode);o.start(now);o.stop(now+.28);
+}
+function triggerTrack(i,index,vel=1){
+ const s=trackSettings(i);if(!s.enabled)return;
+ if(Math.random()*100>Math.min(100,s.prob*(+$("density").value)/75))return;
+ if(i===2){hit(s.instrument,.25*vel,Math.pow(2,s.octave*.25));return}
+ const f=freqFor(i,index),kind=s.instrument;
+ voice(f,kind,i===3?1.5:i===1?.45:.32,(i===3?.11:i===1?.16:.2)*vel);
+}
+function advanceIndex(i){
+ const s=state[i],n=sizes[i],m=trackSettings(i).motion;
+ if(m==="forward")s.index=(s.index+1)%n;
+ else if(m==="reverse")s.index=(s.index-1+n)%n;
+ else if(m==="random")s.index=(s.index+(Math.random()<.5?1:n-1))%n;
+ else {s.index+=s.direction;if(s.index>=n-1||s.index<=0)s.direction*=-1;s.index=Math.max(0,Math.min(n-1,s.index))}
+ }
+function tick(){
+ step++;
+ const swing=+$("swing").value/100,base=60/+$("tempo").value/2;
+ const order=[0,1,2,3];
+ order.forEach(i=>{
+  const n=sizes[i],div=i===0?1:i===1?1:i===2?2:4;
+  if(step%div===0){advanceIndex(i);triggerTrack(i,state[i].index,1)}
+ });
+ updateVisual();
+ const names=[signs[state[0].index],tones[state[1].index],`pulse ${state[2].index+1}`,`drone ${state[3].index+1}`];
+ $("status").textContent=names.join(" · ");
+ if(running){clearTimeout(clock);clock=setTimeout(tick,Math.max(50,base*1000*(step%2?swing+1:1-swing)))}
+}
+function setupAudio(){
+ const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();
+ master=ctx.createGain();master.gain.value=+$("master").value/100;
+ const dry=ctx.createGain();dry.gain.value=1;
+ delayNode=ctx.createDelay(1);delayNode.delayTime.value=.32;delayGain=ctx.createGain();delayGain.gain.value=+$("delay").value/100*.9;
+ const fb=ctx.createGain();fb.gain.value=.38;delayNode.connect(fb);fb.connect(delayNode);delayNode.connect(delayGain);delayGain.connect(master);
+ const comp=ctx.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=3;
+ master.connect(comp);comp.connect(ctx.destination);
+ if(ctx.createMediaStreamDestination){mediaDest=ctx.createMediaStreamDestination();comp.connect(mediaDest)}
+ // Lightweight synthetic room impulse.
+ const len=ctx.sampleRate*1.7,ir=ctx.createBuffer(2,len,ctx.sampleRate);
+ for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let j=0;j<len;j++)d[j]=(Math.random()*2-1)*Math.pow(1-j/len,2.7)}
+ convolver=ctx.createConvolver();convolver.buffer=ir;wet=ctx.createGain();wet.gain.value=+$("space").value/100*.65;
+ // Route a send to the room; dry remains direct.
+ master.connect(convolver);convolver.connect(wet);wet.connect(comp);
+}
+$("play").onclick=async()=>{
+ if(!ctx)setupAudio();if(ctx.state==="suspended")await ctx.resume();
+ if(running)return;step=0;running=true;$("play").disabled=true;$("stop").disabled=false;
+ tick();
+};
+$("stop").onclick=()=>{running=false;if(clock)clearTimeout(clock);clock=null;$("play").disabled=false;$("stop").disabled=true;$("status").textContent="Stopped"};
+$("random").onclick=()=>{state.forEach((s,i)=>{s.index=Math.floor(Math.random()*sizes[i])});tracks.forEach((t,i)=>{t.querySelector(".prob").value=Math.floor(25+Math.random()*70)});updateVisual()};
+$("tempo").oninput=e=>$("tempoVal").textContent=e.target.value+" BPM";
+$("swing").oninput=e=>$("swingVal").textContent=e.target.value+"%";
+["master","space","delay","density"].forEach(id=>$(id).oninput=e=>{$(id+"Val").textContent=e.target.value+"%";if(ctx){if(id==="master")master.gain.value=e.target.value/100;if(id==="delay")delayGain.gain.value=e.target.value/100*.9;if(id==="space")wet.gain.value=e.target.value/100*.65}});
+function serialize(){return{tempo:$("tempo").value,swing:$("swing").value,scale:$("scale").value,root:$("root").value,master:$("master").value,space:$("space").value,delay:$("delay").value,density:$("density").value,tracks:tracks.map(t=>Object.fromEntries(["instrument","motion","octave","prob","enabled"].map(k=>[k,k==="enabled"?t.querySelector("."+k).checked:t.querySelector("."+k).value]))),state:state.map(s=>({index:s.index,angle:s.angle,direction:s.direction}))}}
+function apply(o){["tempo","swing","scale","root","master","space","delay","density"].forEach(k=>{if(o[k]!=null){$(k).value=o[k];$(k).dispatchEvent(new Event("input"))}});(o.tracks||[]).forEach((v,i)=>{if(!tracks[i])return;Object.entries(v).forEach(([k,val])=>{const el=tracks[i].querySelector("."+k);if(el){if(k==="enabled")el.checked=val;else el.value=val}})});(o.state||[]).forEach((v,i)=>Object.assign(state[i],v));updateVisual()}
+$("save").onclick=()=>{localStorage.setItem("mayanWheelPattern",JSON.stringify(serialize()));$("status").textContent="Pattern saved on this device"};
+$("load").onclick=()=>{const raw=localStorage.getItem("mayanWheelPattern");if(raw){apply(JSON.parse(raw));$("status").textContent="Pattern loaded"}else $("status").textContent="No saved pattern yet"};
+$("export").onclick=async()=>{
+ if(!ctx)setupAudio();if(ctx.state==="suspended")await ctx.resume();
+ if(!mediaDest||!window.MediaRecorder){$("status").textContent="WAV recording unavailable in this browser";return}
+ const stream=mediaDest.stream,rec=new MediaRecorder(stream);recordChunks=[];
+ rec.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data)};
+ rec.onstop=async()=>{const blob=new Blob(recordChunks,{type:rec.mimeType||"audio/webm"});const ab=await blob.arrayBuffer();const ac=new AudioContext();const decoded=await ac.decodeAudioData(ab);const wav=toWav(decoded);const url=URL.createObjectURL(new Blob([wav],{type:"audio/wav"}));const a=document.createElement("a");a.href=url;a.download="mayan-wheel-performance.wav";a.click();URL.revokeObjectURL(url);ac.close();$("status").textContent="WAV exported"};
+ rec.start();if(!running){$("play").click()}$("status").textContent="Recording 20 seconds…";setTimeout(()=>{rec.stop();$("stop").click()},20000);
+};
+function toWav(buffer){
+ const channels=buffer.numberOfChannels,samples=buffer.length,rate=buffer.sampleRate,bytes=2,dataSize=samples*channels*bytes,ab=new ArrayBuffer(44+dataSize),v=new DataView(ab);
+ const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ str(0,"RIFF");v.setUint32(4,36+dataSize,true);str(8,"WAVE");str(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,rate,true);v.setUint32(28,rate*channels*bytes,true);v.setUint16(32,channels*bytes,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,dataSize,true);
+ let off=44;for(let i=0;i<samples;i++)for(let c=0;c<channels;c++){let x=Math.max(-1,Math.min(1,buffer.getChannelData(c)[i]));v.setInt16(off,x<0?x*32768:x*32767,true);off+=2}return ab;
+}
+updateVisual();
+})();
+</script>
+</body></html>
